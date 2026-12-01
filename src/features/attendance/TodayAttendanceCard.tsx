@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Coffee, LogIn, LogOut } from 'lucide-react'
+import { useState } from 'react'
+import { Coffee, LogIn, LogOut, MapPin } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/lib/supabase'
 import { unwrap } from '@/lib/query'
 import { fmtMinutes, fmtTime } from '@/lib/utils'
-import type { AttendanceBreak, AttendanceRecord } from '@/lib/types'
+import type { AttendanceBreak, AttendanceRecord, OfficeLocation } from '@/lib/types'
+import { fmtDistance, getPosition, type Position } from '@/lib/geo'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { Button, Card, CardBody, CardHeader, Skeleton, StatusBadge } from '@/components/ui'
 
@@ -34,11 +36,33 @@ export function useTodayAttendance() {
   })
 }
 
+export function useOfficeLocations() {
+  return useQuery({ queryKey: ['office_locations'], staleTime: 5 * 60_000,
+    queryFn: async () => unwrap(await supabase.from('office_locations').select('*').order('name')) as OfficeLocation[] })
+}
+
+type Punch = 'attendance_check_in' | 'attendance_check_out' | 'attendance_break_start' | 'attendance_break_end'
+
 export function TodayAttendanceCard() {
   const qc = useQueryClient()
+  const { employee } = useAuth()
   const { data, isLoading } = useTodayAttendance()
+  const offices = (useOfficeLocations().data ?? []).filter((o) => o.is_active)
+  const exempt = Boolean(employee?.attendance_anywhere)
+  const needsLocation = offices.length > 0 && !exempt
+  const [locating, setLocating] = useState(false)
   const act = useMutation({
-    mutationFn: async (fn: 'attendance_check_in' | 'attendance_check_out' | 'attendance_break_start' | 'attendance_break_end') => unwrap(await supabase.rpc(fn)),
+    mutationFn: async (fn: Punch) => {
+      if (fn === 'attendance_check_in' || fn === 'attendance_check_out') {
+        let pos: Position | null = null
+        if (offices.length > 0) {
+          setLocating(true)
+          try { pos = await getPosition() } catch (e) { if (needsLocation) throw e } finally { setLocating(false) }
+        }
+        return unwrap(await supabase.rpc(fn, pos ? { p_lat: pos.lat, p_lng: pos.lng, p_accuracy: pos.accuracy } : {}))
+      }
+      return unwrap(await supabase.rpc(fn))
+    },
     onSuccess: (_d, fn) => {
       toast.success({ attendance_check_in: 'Checked in', attendance_check_out: 'Checked out', attendance_break_start: 'Break started', attendance_break_end: 'Welcome back' }[fn])
       qc.invalidateQueries({ queryKey: ['attendance'] })
@@ -49,18 +73,22 @@ export function TodayAttendanceCard() {
   const open = rec && !rec.check_out_at
   return (
     <Card>
-      <CardHeader title="Today's attendance" description="Times are recorded by the server, not your device."
+      <CardHeader title="Today's attendance" description={needsLocation
+          ? <span className="flex items-center gap-1"><MapPin className="size-3.5" />Check in and out at the office ({offices.map((o) => `${o.name}, within ${o.radius_m} m`).join(' or ')}). Your location is checked each time.</span>
+          : exempt && offices.length > 0 ? 'You can check in from anywhere; your location is still recorded.' : 'Times are recorded by the server, not your device.'}
         action={rec && <StatusBadge value={attendanceLabel(rec)} />} />
       <CardBody>
         {isLoading ? <Skeleton className="h-12" /> : (
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <dl className="grid grid-cols-3 gap-6 text-sm">
-              <div><dt className="text-muted-foreground">Check-in</dt><dd className="font-medium">{rec ? fmtTime(rec.check_in_at) : '—'}</dd></div>
+              <div><dt className="text-muted-foreground">Check-in</dt><dd className="font-medium">{rec ? fmtTime(rec.check_in_at) : '—'}</dd>
+                {rec?.check_in_distance_m != null && <dd className="text-xs text-muted-foreground">{fmtDistance(rec.check_in_distance_m)} from office</dd>}</div>
               <div><dt className="text-muted-foreground">Check-out</dt><dd className="font-medium">{rec?.check_out_at ? fmtTime(rec.check_out_at) : '—'}</dd></div>
               <div><dt className="text-muted-foreground">{rec?.late_minutes ? 'Late by' : 'Worked'}</dt>
                 <dd className="font-medium">{rec?.late_minutes ? fmtMinutes(rec.late_minutes) : fmtMinutes(rec?.worked_minutes)}</dd></div>
             </dl>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {locating && <span className="text-sm text-muted-foreground">Finding your location…</span>}
               {!rec && <Button onClick={() => act.mutate('attendance_check_in')} loading={act.isPending}><LogIn />Check in</Button>}
               {open && (data?.openBreak
                 ? <Button variant="outline" onClick={() => act.mutate('attendance_break_end')} loading={act.isPending}><Coffee />End break</Button>

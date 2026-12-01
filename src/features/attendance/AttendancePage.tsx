@@ -12,6 +12,7 @@ import { friendlyError } from '@/lib/errors'
 import { downloadCsv, fmtDate, fmtMinutes, fmtTime, toCsv } from '@/lib/utils'
 import { nameOf, useEmployeesLite } from '@/lib/lookups'
 import type { AttendanceCorrection, AttendanceRecord } from '@/lib/types'
+import { fmtDistance, mapLink } from '@/lib/geo'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { DataTable } from '@/components/DataTable'
 import { Badge, Button, Card, CardHeader, Dialog, Field, Input, PageHeader, StatusBadge, Tabs, Textarea } from '@/components/ui'
@@ -135,6 +136,7 @@ export default function AttendancePage() {
     { key: 'break', header: 'Break', render: (r: AttendanceRecord) => fmtMinutes(r.break_minutes) },
     { key: 'worked', header: 'Worked', render: (r: AttendanceRecord) => fmtMinutes(r.worked_minutes) },
     { key: 'late', header: 'Late', render: (r: AttendanceRecord) => r.late_minutes ? <Badge tone="amber">{fmtMinutes(r.late_minutes)}</Badge> : '—' },
+    { key: 'loc', header: 'Location', render: (r: AttendanceRecord) => <PunchPlace r={r} /> },
     { key: 'status', header: 'Status', render: (r: AttendanceRecord) => <span className="flex gap-1"><StatusBadge value={attendanceLabel(r)} />{r.source === 'correction' && <Badge tone="slate">Corrected</Badge>}</span> },
   ]
 
@@ -210,4 +212,14 @@ export default function AttendancePage() {
       <CorrectionDialog open={corrOpen} onClose={() => setCorrOpen(false)} />
     </div>
   )
+}
+
+function PunchPlace({ r }: { r: AttendanceRecord }) {
+  const spot = (lat: number | null | undefined, lng: number | null | undefined, d: number | null | undefined, label: string) =>
+    lat != null && lng != null
+      ? <a className="text-primary underline" href={mapLink(lat, lng)} target="_blank" rel="noreferrer" title={`${label}: open in Google Maps`}>{label} {fmtDistance(d)}</a>
+      : null
+  const a = spot(r.check_in_lat, r.check_in_lng, r.check_in_distance_m, 'In'), b = spot(r.check_out_lat, r.check_out_lng, r.check_out_distance_m, 'Out')
+  if (!a && !b && !r.location_exempt) return <span className="text-muted-foreground">—</span>
+  return <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">{a}{b}{r.location_exempt && <Badge tone="slate">Anywhere</Badge>}</span>
 }
