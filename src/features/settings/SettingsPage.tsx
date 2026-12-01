@@ -10,10 +10,11 @@ import type { Permission } from '@/lib/permissions'
 import type { EmailSettings, Holiday, StatusCategory } from '@/lib/types'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { DataTable } from '@/components/DataTable'
+import { OfficeLocations } from '@/features/attendance/OfficeLocations'
 import { NOTIFICATION_TYPES } from '@/features/notifications/NotificationsPage'
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Field, Input, PageHeader, Select, Tabs, Textarea } from '@/components/ui'
 
-type Tab = 'org' | 'email' | 'roles' | 'invites' | 'departments' | 'holidays' | 'leave' | 'schedule' | 'statuses' | 'announcements' | 'notifications' | 'audit'
+type Tab = 'org' | 'email' | 'roles' | 'invites' | 'departments' | 'holidays' | 'leave' | 'schedule' | 'offices' | 'statuses' | 'announcements' | 'notifications' | 'audit'
 
 function OrgSettings() {
   const { org, refresh, can } = useAuth()
@@ -326,6 +327,7 @@ export default function SettingsPage() {
     { value: 'holidays', label: 'Holidays', show: true },
     { value: 'leave', label: 'Leave policy', show: can(['leave.manage_policy', 'leave.view_all'], 'any') },
     { value: 'schedule', label: 'Work schedule', show: can(['attendance.manage_policy', 'attendance.view_all'], 'any') },
+    { value: 'offices', label: 'Office locations', show: can(['attendance.manage_policy', 'attendance.view_all'], 'any') },
     { value: 'statuses', label: 'Task statuses', show: true },
     { value: 'announcements', label: 'Announcements', show: can('announcements.manage') },
     { value: 'notifications', label: 'My notifications', show: true },
@@ -345,6 +347,7 @@ export default function SettingsPage() {
       {tab === 'holidays' && <Holidays />}
       {tab === 'leave' && <LeaveTypes />}
       {tab === 'schedule' && <Schedule />}
+      {tab === 'offices' && <OfficeLocations />}
       {tab === 'statuses' && <Statuses />}
       {tab === 'announcements' && <Announcements />}
       {tab === 'notifications' && <NotificationPrefs />}

@@ -5,6 +5,7 @@
 #   supabase/upgrade_phase5.sql     -> an existing Phase 4 project (only the Phase 5 migrations)
 #   supabase/upgrade_platform.sql   -> an existing Phase 5 project (platform admin)
 #   supabase/upgrade_delete_agency.sql -> a project with platform admin (delete an agency)
+#   supabase/upgrade_office_attendance.sql -> office location attendance (geofence)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 {
@@ -48,4 +49,13 @@ cd "$(dirname "$0")/.."
   for f in supabase/migrations/20261102000018_*.sql; do echo; echo "-- ===== $(basename "$f") ====="; cat "$f"; done
   echo; echo "commit;"
 } > supabase/upgrade_delete_agency.sql
+{
+  echo "-- Dotscube Agency OS: office location attendance (check in/out only at the office)."
+  echo "-- For a project that already ran upgrade_delete_agency.sql. Paste into Supabase > SQL Editor > New query > Run, ONCE."
+  echo "-- Nothing changes for staff until you add an office under Settings > Office locations."
+  echo "-- Generated from supabase/migrations (the source of truth)."
+  echo "begin;"
+  for f in supabase/migrations/20261201000019_*.sql; do echo; echo "-- ===== $(basename "$f") ====="; cat "$f"; done
+  echo; echo "commit;"
+} > supabase/upgrade_office_attendance.sql
 echo "wrote supabase/setup.sql and the upgrade_*.sql files"
