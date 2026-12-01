@@ -27,6 +27,7 @@ export interface Employee {
   work_phone: string | null; department_id: string | null; designation: string | null; reporting_manager_id: string | null
   employment_type: EmploymentType; status: EmployeeStatus; joining_date: string; probation_end_date: string | null
   exit_date: string | null; exit_reason: string | null; work_schedule_id: string | null
+  attendance_anywhere?: boolean
 }
 export interface EmployeePrivate {
   employee_id: string; personal_email: string | null; personal_phone: string | null; date_of_birth: string | null; address: string | null
@@ -38,7 +39,11 @@ export interface SalaryRevision { id: string; employee_id: string; effective_fro
 export interface AttendanceRecord {
   id: string; employee_id: string; work_date: string; check_in_at: string; check_out_at: string | null
   break_minutes: number; worked_minutes: number | null; late_minutes: number; status: 'in_progress' | 'present' | 'half_day' | 'absent'; source: string
+  check_in_lat?: number | null; check_in_lng?: number | null; check_in_accuracy_m?: number | null; check_in_distance_m?: number | null; check_in_office_id?: string | null
+  check_out_lat?: number | null; check_out_lng?: number | null; check_out_accuracy_m?: number | null; check_out_distance_m?: number | null; check_out_office_id?: string | null
+  location_exempt?: boolean
 }
+export interface OfficeLocation { id: string; org_id: string; name: string; latitude: number; longitude: number; radius_m: number; is_active: boolean }
 export interface AttendanceBreak { id: string; record_id: string; start_at: string; end_at: string | null }
 export interface AttendanceCorrection {
   id: string; employee_id: string; work_date: string; requested_check_in: string; requested_check_out: string
